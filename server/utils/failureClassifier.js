@@ -2,8 +2,7 @@
  * Classifica uma falha de envio em uma categoria estável,
  * baseada na mensagem de erro e/ou no payload de resposta do provedor.
  *
- * Regras heurísticas — ajustar conforme a DataCrazy documentar
- * códigos de erro reais (TODO [CURSOR]).
+ * Regras heurísticas — ajustar conforme os códigos de erro reais do provedor (TODO [CURSOR]).
  */
 
 const PATTERNS = [

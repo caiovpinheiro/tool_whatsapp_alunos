@@ -5,6 +5,15 @@ Subagentes devem consultar antes de questionar/refazer escolhas já avaliadas.
 
 ## Decisões técnicas
 
+### 2026-12-01 — Remoção do código do DataCrazy (Novo CRM vira a única fonte)
+- **Modelo usado:** Claude Sonnet 5.5.
+- **Pedido:** tirar o DataCrazy do repositório sem quebrar o Novo CRM (Bwipo, `integrations.bwipo.com`).
+- **Saiu:** `datacrazyClient`, sync do cache de leads (`datacrazyLeadCacheSyncService` + repositório), sync de desfechos CAA (`crmDesfechoSyncService`), limpeza de `origem_ativacao` no DataCrazy (`activationOrigemCleanupService` + `activationOrigemRepository`), limiter, nota de disparo, scripts só-DataCrazy, crons correspondentes em `server/index.js`, leitura do consultor no DataCrazy, `createFromCrm`, variáveis `DATACRAZY_*` do `.env.example`. No front: toggle DataCrazy | Novo CRM, card de cache, sync de desfechos e limpeza de `origem_ativacao` em Regras da Régua, visão de marcação manual no Meu Painel.
+- **Regra nova:** `crm_fonte` é sempre `novo_crm`, no servidor (`normalizeCrmFonte` ignora o valor recebido) e no front. `datacrazySearchTerm.js` virou `contactSanitizer.js` (as funções de telefone/e-mail são usadas fora do DataCrazy). `MESSAGES_PROVIDER=datacrazy` e `TEMPLATES_PROVIDER=datacrazy` viram `whatsapp` (com aviso no log). `/api/send-message` passa a enviar pela WhatsApp Cloud API (antes ia pelo DataCrazy).
+- **Mantido por compatibilidade:** `POST /api/activation/:category/run-datacrazy-batch` (o nome fica, só aplica a tag no Novo CRM); `POST /api/activation/responses` e os webhooks aceitam o formato antigo do DataCrazy; as rotas `clean-stale-origem-ativacao`, `sync-crm-desfechos`, `datacrazy-cache-status`, `sync-datacrazy-cache`, `invalidate-datacrazy-cache` e `POST /api/activation/meu-painel/outcomes` respondem **410** com mensagem clara. `sync-response-consultores` continua, só com o backfill do payload.
+- **Histórico no banco (não apagar):** tabela `datacrazy_lead_cache`, colunas `datacrazy_lead_id` / `datacrazy_note_*`, respostas antigas em `activation_responses`, migrations. Leituras mantidas porque mudariam números: `COALESCE` com `datacrazy_lead_cache` em `manualOutcomesRepository` (Meu Painel legado) e o passo 5 de `backfillResponsesMissingIdentity`.
+- **O que não muda no Novo CRM:** `novoCrm*Service`, `novoCrmClient`, `runNovoCrmTagActivationBatch`, crons do espelho/provisão/flags, limpeza de tags `ativacao-*`, rotas `/api/maintenance/*novo-crm*`.
+
 ### 2026-12-01 — Polos novos do SIAA no campo Polo do Novo CRM
 - **Modelo usado:** Claude Opus 5.5.
 - **Pedido:** desde 30/11 a planilha de matriculados traz `9205 - POLO SP_SÃO MATEUS (MATEO BEI)`, `9206 - POLO SP_CIDADE ADEMAR` e `9207 - POLO SP_VILA GUSTAVO (JD. BRASIL)`. O usuário criou no campo Polo do CRM as alternativas **"Sao mateus"**, **"Cidade Ademar"** e **"Vila Gustavo"**.

@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart3 } from 'lucide-react';
 import { ActivationListActions } from './ActivationListActions';
-import { CrmFonteToggle, useCrmFonte } from './CrmFonteToggle';
-import { DatacrazyCacheSyncCard } from './DatacrazyCacheSyncCard';
 import { ActivationRosterTable } from './ActivationRosterTable';
 import { ActivationTemplateMapping } from './ActivationTemplateMapping';
 import type { ActivationCategory } from '../services/activationApi';
@@ -42,7 +40,6 @@ function activationQueueCount(
 }
 
 export function ActivationPanel() {
-  const [crmFonte] = useCrmFonte();
   const [category, setCategory] = useState<ActivationCategory>('docs-pendentes');
   const [intersectionByCat, setIntersectionByCat] = useState<Partial<Record<ActivationCategory, number>>>({});
   const [templateConfigVersion, setTemplateConfigVersion] = useState(0);
@@ -179,29 +176,20 @@ export function ActivationPanel() {
           <div>
             <h2 className="text-base font-semibold text-gray-900">Ativação por bases (matriculados)</h2>
             <p className="text-sm text-gray-500 mt-1 max-w-3xl">
-              {crmFonte === 'novo_crm' ? (
-                <>
-                  Fonte <strong>Novo CRM</strong>: o botão aplica tag de ativação (sem WhatsApp). Volte para{' '}
-                  <strong>DataCrazy</strong> no topo para disparar template normalmente.
-                </>
-              ) : (
-                <>
-                  Cruza matrícula × planilhas importadas em{' '}
-                  <Link to="/bases" className="text-whatsapp-700 hover:underline font-medium">
-                    Bases
-                  </Link>
-                  , busca no DataCrazy e envia o template (1ª ativação, 5ª, etc.). Os números de referência vêm do{' '}
-                  <Link to="/reports" className="text-whatsapp-700 hover:underline font-medium inline-flex items-center gap-0.5">
-                    <BarChart3 className="w-3.5 h-3.5" />
-                    Relatórios
-                  </Link>{' '}
-                  (somente leitura). O cruzamento usa o <strong>Ciclo</strong> das planilhas quando existir: quem só
-                  coincide por RGM em ciclo antigo não entra na fila (rematrícula).
-                </>
-              )}
+              Cruza matrícula × planilhas importadas em{' '}
+              <Link to="/bases" className="text-whatsapp-700 hover:underline font-medium">
+                Bases
+              </Link>{' '}
+              e aplica a tag de ativação no <strong>Novo CRM</strong> (1ª ativação, 5ª, etc.; sem WhatsApp). Os
+              números de referência vêm do{' '}
+              <Link to="/reports" className="text-whatsapp-700 hover:underline font-medium inline-flex items-center gap-0.5">
+                <BarChart3 className="w-3.5 h-3.5" />
+                Relatórios
+              </Link>{' '}
+              (somente leitura). O cruzamento usa o <strong>Ciclo</strong> das planilhas quando existir: quem só
+              coincide por RGM em ciclo antigo não entra na fila (rematrícula).
             </p>
           </div>
-          <CrmFonteToggle />
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
@@ -226,10 +214,6 @@ export function ActivationPanel() {
           categoryLabel={label}
           onSaved={() => setTemplateConfigVersion((v) => v + 1)}
         />
-
-        <div className="mt-4">
-          {crmFonte !== 'novo_crm' ? <DatacrazyCacheSyncCard /> : null}
-        </div>
 
         <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50/60 px-4 py-3">
           <ActivationListActions

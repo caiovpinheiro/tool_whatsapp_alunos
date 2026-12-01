@@ -41,29 +41,3 @@ export function sanitizeContactEmail(raw) {
   if (!local || !domain || !domain.includes('.')) return '';
   return s;
 }
-
-/**
- * Termo seguro para `?search=` na API DataCrazy (CPF, telefone ou e-mail).
- * @param {unknown} term
- */
-export function isValidDatacrazySearchTerm(term) {
-  const s = String(term ?? '').trim();
-  if (!s || s.length > 120) return false;
-  if (isPlaceholderContact(s)) return false;
-
-  const digits = s.replace(/\D/g, '');
-  if (/^\d+$/.test(s) || (digits.length === s.replace(/[\s.+-]/g, '').length && digits.length >= 10)) {
-    const d = digits.length >= 12 && digits.startsWith('55') ? digits.slice(2) : digits;
-    if (d.length === 11) return true; // CPF
-    if (d.length >= 10 && d.length <= 11) return true; // telefone BR
-    return false;
-  }
-
-  if (s.includes('@')) {
-    return Boolean(sanitizeContactEmail(s));
-  }
-
-  // Rejeita qualquer termo alfanumérico ambíguo (ex.: "55n encontrado")
-  if (/[a-zA-Z]/.test(s)) return false;
-  return digits.length >= 10;
-}

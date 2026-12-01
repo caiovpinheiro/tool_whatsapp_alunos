@@ -2,7 +2,8 @@
 
 Ferramenta web para disparo de campanhas de WhatsApp a partir de uma base CSV.
 Frontend em **React + Vite + Tailwind**, backend em **Node/Express** atuando
-como proxy seguro para as APIs do WhatsApp Cloud (Meta) e da DataCrazy.
+como proxy seguro para a API do WhatsApp Cloud (Meta). O CRM é o Novo CRM EduIT
+(`integrations.bwipo.com`); o DataCrazy foi removido em 01/12/2026.
 
 ## Arquitetura
 
@@ -14,7 +15,6 @@ project/
 │   │   ├── templates.js          # GET  /api/templates
 │   │   └── sendMessage.js        # POST /api/send-message
 │   └── services/
-│       ├── datacrazyClient.js    # envio de mensagem (DataCrazy)
 │       └── whatsappClient.js     # listagem de templates (Meta)
 ├── src/
 │   ├── App.tsx                   # orquestra a página
@@ -38,14 +38,11 @@ project/
 Copie `.env.example` para `.env` e preencha:
 
 ```dotenv
-DATACRAZY_API_KEY=seu_token_datacrazy
-DATACRAZY_BASE_URL=https://api.datacrazy.ai
-
 WHATSAPP_API_KEY=seu_token_meta
 WHATSAPP_BASE_URL=https://graph.facebook.com/v20.0
 WHATSAPP_BUSINESS_ACCOUNT_ID=id_da_sua_waba
 
-TEMPLATES_PROVIDER=whatsapp   # ou "datacrazy"
+TEMPLATES_PROVIDER=whatsapp
 PORT=3001
 ```
 
@@ -105,7 +102,7 @@ Retorna templates aprovados do provedor configurado.
 ```
 
 ### `POST /api/send-message`
-Envia uma mensagem via DataCrazy.
+Envia uma mensagem de template via WhatsApp Cloud API (Meta).
 
 Body:
 ```json
@@ -146,8 +143,6 @@ Erro:
 Todos os pontos que dependem do formato exato da API estão marcados com
 `TODO [CURSOR]`:
 
-- `server/services/datacrazyClient.js`: confirmar `SEND_MESSAGE_PATH`,
-  `LIST_TEMPLATES_PATH` e formato do payload.
 - `server/services/whatsappClient.js`: confirmar versão da Graph API.
 - `src/utils/campaignStorage.ts`: trocar `localStorage` por Supabase ou
   backend dedicado quando o histórico for persistido server-side.

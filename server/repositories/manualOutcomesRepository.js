@@ -338,37 +338,6 @@ export async function deleteByRgmAndCategory(rgm, category) {
   return rows;
 }
 
-/**
- * Insere desfecho originado do sync do CRM (sem proof, consultor automático).
- * @param {{
- *   category: string,
- *   rgm?: string|null,
- *   datacrazy_lead_id?: string|null,
- *   nome?: string|null,
- *   outcome: string,
- *   motivo?: string|null,
- *   notes?: string|null,
- *   occurred_at?: Date|string|null,
- * }} data
- * @returns {Promise<ManualOutcomeRow>}
- */
-export async function createFromCrm(data) {
-  const masterKey = data.rgm ? `RGM:${data.rgm}` : null;
-  return upsertOutcome({
-    category: data.category,
-    master_key: masterKey,
-    rgm: data.rgm ?? null,
-    cpf: null,
-    nome: data.nome ?? null,
-    protocolo: null,
-    outcome: data.outcome,
-    motivo: data.motivo ?? null,
-    notes: data.notes ?? null,
-    consultor_nome: 'DataCrazy CRM (auto)',
-    occurred_at: data.occurred_at ?? new Date(),
-  });
-}
-
 /* ============================================================================
    MEU PAINEL — funções para a página de marcação por consultor
    ----------------------------------------------------------------------------

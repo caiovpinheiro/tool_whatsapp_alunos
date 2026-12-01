@@ -195,7 +195,7 @@ export default function ReportsPage() {
               <Link to="/bases" className="text-whatsapp-700 hover:underline font-medium">
                 Bases
               </Link>
-              . Para buscar no DataCrazy e ativar, use{' '}
+              . Para ativar no Novo CRM, use{' '}
               <Link to="/?mode=activation" className="text-whatsapp-700 hover:underline font-medium">
                 Disparador → Ativação por bases
               </Link>

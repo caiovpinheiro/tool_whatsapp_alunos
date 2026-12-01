@@ -30,10 +30,9 @@ router.get('/whatsapp', (req, res) => {
 });
 
 /**
- * Tenta extrair de um payload inbound (Meta Cloud API ou DataCrazy)
- * os dados mínimos: telefone, texto, tipo, providerMessageId.
- *
- * TODO [CURSOR]: confirmar formato exato da DataCrazy quando estiver disponível.
+ * Tenta extrair de um payload inbound (Meta Cloud API ou formato genérico, que
+ * inclui o payload antigo do DataCrazy) os dados mínimos: telefone, texto, tipo,
+ * providerMessageId. O n8n pode ainda mandar o formato antigo: não remover o ramo genérico.
  */
 function extractInbound(body) {
   const result = {
@@ -73,7 +72,7 @@ function extractInbound(body) {
     /* ignore */
   }
 
-  // ---------- DataCrazy / formato genérico ----------
+  // ---------- Formato genérico (inclui o legado DataCrazy) ----------
   // Tentativas em vários campos comuns.
   result.phone = body.from || body.phone || body.sender || body.contact?.phone || null;
   result.text =
@@ -88,7 +87,7 @@ function extractInbound(body) {
 /**
  * POST /api/webhooks/whatsapp
  * Recebe mensagens inbound. Aceita o formato da Meta Cloud API e best-effort
- * para DataCrazy / outros provedores.
+ * para o formato genérico / legado.
  */
 router.post('/whatsapp', async (req, res) => {
   // responde rápido — a Meta pode reentregar se demorar

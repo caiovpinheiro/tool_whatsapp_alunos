@@ -5,7 +5,7 @@
 import 'dotenv/config';
 import { query } from '../db/client.js';
 import { repairSiaaRematriculaRow } from '../utils/siaaRematriculaRepair.js';
-import { sanitizeContactPhone } from '../utils/datacrazySearchTerm.js';
+import { sanitizeContactPhone } from '../utils/contactSanitizer.js';
 
 const { rows: snaps } = await query(
   `select id, created_at, row_count

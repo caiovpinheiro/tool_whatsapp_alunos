@@ -11,7 +11,6 @@ import { classifyFailure } from '../utils/failureClassifier.js';
  * - Meta Cloud API: limite real fica em ~80 msg/s para contas não verificadas,
  *   mas para campanhas de marketing recomenda-se intervalo conservador
  *   (1–3s) para preservar a "Quality Rating" do número.
- * - DataCrazy: 60 req/min por rota → mínimo 1s entre envios.
  *
  * Mantemos um piso de 1s configurável via env.
  */

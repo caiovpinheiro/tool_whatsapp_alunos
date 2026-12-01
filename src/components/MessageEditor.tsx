@@ -125,7 +125,6 @@ function IntervalGuideline({ interval }: { interval: string }) {
         Limites considerados:
         <ul className="list-disc ml-4 mt-1 space-y-0.5">
           <li>Meta Cloud API: throughput até 80 msg/s, mas marketing é melhor com 1–3s.</li>
-          <li>DataCrazy: 60 req/min por rota (1s mínimo).</li>
         </ul>
       </div>
     </div>

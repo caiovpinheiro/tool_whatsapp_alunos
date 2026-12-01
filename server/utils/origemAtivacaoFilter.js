@@ -13,7 +13,7 @@ export function normalizeOrigemAtivacaoFilter(raw) {
   return null;
 }
 
-/** CAA ATM/IA entram via movimentação no DataCrazy — não há disparo WhatsApp. */
+/** CAA ATM/IA entram via movimentação no CRM — não há disparo WhatsApp. */
 export function isOrigemMovimentacaoInterna(filter) {
   return filter === 'caa_atm' || filter === 'caa_ia';
 }

@@ -26,7 +26,6 @@ import consultorMetasRoute from './routes/consultorMetas.js';
 import { isDbConfigured } from './db/client.js';
 import { startScheduler } from './services/schedulerService.js';
 import { isApiKeyEnforced } from './middleware/requireApiKey.js';
-import { startDatacrazyCacheSyncCron } from './services/datacrazyLeadCacheSyncService.js';
 import { startNovoCrmCacheSyncCron } from './services/novoCrmPersonCacheSyncService.js';
 import { startMatriculadosProvisionCron } from './services/novoCrmMatriculadosProvisionService.js';
 import {
@@ -49,10 +48,9 @@ app.get('/api/health', (_req, res) => {
   };
   if (!isApiKeyEnforced()) {
     payload.env = {
-      hasDatacrazyKey: Boolean(process.env.DATACRAZY_API_KEY),
       hasWhatsappKey: Boolean(process.env.WHATSAPP_API_KEY),
       hasDatabase: isDbConfigured(),
-      templatesProvider: process.env.TEMPLATES_PROVIDER || 'whatsapp',
+      templatesProvider: 'whatsapp',
     };
   }
   res.json(payload);
@@ -100,9 +98,6 @@ app.use((err, _req, res, _next) => {
 
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`[server] backend rodando em http://0.0.0.0:${PORT}`);
-  if (!process.env.DATACRAZY_API_KEY) {
-    console.warn('[server] AVISO: DATACRAZY_API_KEY não configurada.');
-  }
   if (!process.env.WHATSAPP_API_KEY) {
     console.warn('[server] AVISO: WHATSAPP_API_KEY não configurada.');
   }
@@ -137,24 +132,8 @@ app.listen(PORT, '0.0.0.0', () => {
         });
     }, 8000);
 
-    // Cron interno de limpeza de origem_ativacao stale no CRM.
-    // Roda a cada 24h. Endpoint manual: POST /api/maintenance/clean-stale-origem-ativacao.
-    // Backup defensivo caso o n8n Schedule Trigger caia.
-    const CLEANUP_ORIGEM_ATIVACAO_INTERVAL_MS = 24 * 60 * 60 * 1000;
-    setInterval(() => {
-      import('./services/activationOrigemCleanupService.js')
-        .then((m) => m.cleanStaleOrigemAtivacao())
-        .then((r) => {
-          console.log(
-            `[cleanup origem_ativacao] scanned=${r.scanned} cleaned=${r.cleaned} failed=${r.failed} window=${r.stale_window_hours}h`
-          );
-        })
-        .catch((err) => {
-          console.error('[cleanup origem_ativacao] FAIL:', err.message);
-        });
-    }, CLEANUP_ORIGEM_ATIVACAO_INTERVAL_MS);
-
     // Cron interno: limpeza de tags ativacao-* no Novo CRM (mesma janela stale).
+    const CLEANUP_ACTIVATION_TAGS_INTERVAL_MS = 24 * 60 * 60 * 1000;
     setInterval(() => {
       import('./services/activationNovoCrmTagCleanupService.js')
         .then((m) => m.cleanStaleActivationTags())
@@ -170,7 +149,7 @@ app.listen(PORT, '0.0.0.0', () => {
         .catch((err) => {
           console.error('[cleanup activation-tags] FAIL:', err.message);
         });
-    }, CLEANUP_ORIGEM_ATIVACAO_INTERVAL_MS);
+    }, CLEANUP_ACTIVATION_TAGS_INTERVAL_MS);
 
     // Snapshot diário rematrícula (evolução EM CURSO / adimplente / inadimplente).
     const REMAT_TRACKING_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -185,27 +164,7 @@ app.listen(PORT, '0.0.0.0', () => {
         .catch((err) => console.error('[rematricula-tracking] FAIL:', err.message));
     }, REMAT_TRACKING_INTERVAL_MS);
 
-    // Cron interno de sync de desfechos CAA via CRM DataCrazy.
-    // Endpoint manual: POST /api/maintenance/sync-crm-desfechos.
-    const CRM_DESFECHO_SYNC_INTERVAL_HOURS = Math.max(
-      1,
-      parseFloat(process.env.CRM_DESFECHO_SYNC_INTERVAL_HOURS || '2') || 2
-    );
-    setInterval(() => {
-      import('./services/crmDesfechoSyncService.js')
-        .then((m) => m.syncCaaDesfechos())
-        .then((r) => {
-          if (r.skipped_no_config) return;
-          console.log(
-            `[crm-desfecho-sync] scanned=${r.scanned} revertido=${r.synced_revertido} confirmado=${r.synced_confirmado} ignored=${r.ignored} failed=${r.failed}`
-          );
-        })
-        .catch((err) => {
-          console.error('[crm-desfecho-sync] FAIL:', err.message);
-        });
-    }, CRM_DESFECHO_SYNC_INTERVAL_HOURS * 60 * 60 * 1000);
-
-    // Cron interno: backfill consultor do payload + CRM para leads sem consultor.
+    // Cron interno: backfill do consultor a partir do payload das respostas.
     // Endpoint manual: POST /api/maintenance/sync-response-consultores.
     const CRM_CONSULTOR_SYNC_INTERVAL_HOURS = Math.max(
       1,
@@ -224,15 +183,6 @@ app.listen(PORT, '0.0.0.0', () => {
           console.error('[crm-consultor-sync] FAIL:', err.message);
         });
     }, CRM_CONSULTOR_SYNC_INTERVAL_HOURS * 60 * 60 * 1000);
-
-    // Cron diário de sync do cache persistente cpf → datacrazy_lead_id.
-    // Hora configurada em DATACRAZY_CACHE_SYNC_HOUR_UTC (default 03:00 UTC).
-    // Endpoint manual: POST /api/maintenance/sync-datacrazy-cache.
-    try {
-      startDatacrazyCacheSyncCron();
-    } catch (err) {
-      console.error('[server] falha ao iniciar cron cache DataCrazy:', err.message);
-    }
 
     // Cron do espelho local do Novo CRM: incremental leve de dia + full de madrugada.
     // Endpoint manual: POST /api/maintenance/sync-novo-crm-cache?mode=full|incremental.

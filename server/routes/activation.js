@@ -4,8 +4,6 @@ import {
   ACTIVATION_CATEGORIES,
   activationListToCsv,
   assertActivationCategory,
-  enrichActivationWithDatacrazy,
-  enrichDocsPendentesWithDatacrazy,
   getDocsPendentesActivationList,
   getActivationRoster,
   getActivationRosterKeys,
@@ -14,7 +12,7 @@ import {
   markActivationDispatched,
   warmActivationRoster,
   notFoundItemsToCsv,
-  runDatacrazyActivationBatch,
+  runActivationBatch,
 } from '../services/activationService.js';
 import {
   createJob,
@@ -36,11 +34,9 @@ import {
   meuPainelStatsNovoCrm,
 } from '../services/meuPainelNovoCrmService.js';
 import { isNovoCrmDbConfigured } from '../db/novoCrmClient.js';
-import { normalizeRgmCanonical } from '../utils/rgmDisplay.js';
 import { requireApiKey } from '../middleware/requireApiKey.js';
 import { assertCrmFonteReady, normalizeCrmFonte } from '../utils/crmFonte.js';
 
-const VALID_OUTCOMES = new Set(['revertido', 'confirmado', 'sem_contato', 'outro']);
 const VALID_MEU_PAINEL_CATEGORIES = new Set([
   'docs-pendentes', 'financeiro', 'acessos-blackboard', 'processos-caa', 'provavel-evasao',
   'rematricula',
@@ -79,7 +75,7 @@ function categorySlug(req) {
 }
 
 /**
- * Grava resposta de ativação (n8n / DataCrazy).
+ * Grava resposta de ativação (n8n; o formato antigo do DataCrazy segue aceito).
  * Body mínimo: { lead, evt, rgm?, cpf? } — se rgm vazio, busca RGM no último matriculados pelo CPF.
  */
 router.post('/responses', requireApiKey, async (req, res) => {
@@ -93,7 +89,7 @@ router.post('/responses', requireApiKey, async (req, res) => {
     if (!externalId) {
       return res.status(400).json({ error: 'evt (external_id) é obrigatório' });
     }
-    // Consultor responsável vem do DataCrazy via webhook do n8n. Aceita várias
+    // Consultor responsável vem do CRM via webhook do n8n. Aceita várias
     // chaves possíveis pra robustez do contrato com o n8n.
     const consultorResponsavelNome =
       body.consultor_responsavel_nome ??
@@ -205,53 +201,29 @@ router.get('/meu-painel/list', async (req, res) => {
     const limit = manualOutcomesRepo.parseMeuPainelPageSize(req.query.limit);
     const offset = Math.max(parseInt(String(req.query.offset ?? '0'), 10) || 0, 0);
     const search = req.query.search ? String(req.query.search).trim() : undefined;
-    const somenteAtribuidos =
-      req.query.somente_atribuidos === '1' || req.query.somente_atribuidos === 'true';
     const crmFonte = normalizeCrmFonte(req.query.crm_fonte);
 
-    if (crmFonte === 'novo_crm') {
-      const ready = assertCrmFonteReady(crmFonte);
-      if (!ready.ok) {
-        return res.status(ready.status).json({ error: ready.error, crm_fonte: crmFonte });
-      }
-      if (!isNovoCrmDbConfigured()) {
-        return res.status(503).json({
-          error:
-            'Novo CRM selecionado: defina NOVO_CRM_ENABLED=1 e NOVO_CRM_DATABASE_URL para o Meu Painel.',
-          crm_fonte: crmFonte,
-        });
-      }
-      const { items, total } = await listMeuPainelNovoCrm({
-        consultor,
-        from,
-        to,
-        category,
-        search,
-        limit,
-        offset,
-      });
-      return res.json({
-        consultor: consultor || null,
-        is_admin: isAdmin,
-        total,
-        limit,
-        offset,
-        items,
+    const ready = assertCrmFonteReady(crmFonte);
+    if (!ready.ok) {
+      return res.status(ready.status).json({ error: ready.error, crm_fonte: crmFonte });
+    }
+    if (!isNovoCrmDbConfigured()) {
+      return res.status(503).json({
+        error:
+          'Novo CRM selecionado: defina NOVO_CRM_ENABLED=1 e NOVO_CRM_DATABASE_URL para o Meu Painel.',
         crm_fonte: crmFonte,
       });
     }
-
-    const { items, total } = await manualOutcomesRepo.listMeuPainel({
+    const { items, total } = await listMeuPainelNovoCrm({
       consultor,
       from,
       to,
       category,
       search,
-      somente_atribuidos: somenteAtribuidos,
       limit,
       offset,
     });
-    res.json({
+    return res.json({
       consultor: consultor || null,
       is_admin: isAdmin,
       total,
@@ -293,34 +265,24 @@ router.get('/meu-painel/stats', async (req, res) => {
     const { from: statsFrom, to: statsTo } = parseDateRange(req.query.from, req.query.to);
     const crmFonte = normalizeCrmFonte(req.query.crm_fonte);
 
-    if (crmFonte === 'novo_crm') {
-      const ready = assertCrmFonteReady(crmFonte);
-      if (!ready.ok) {
-        return res.status(ready.status).json({ error: ready.error, crm_fonte: crmFonte });
-      }
-      if (!isNovoCrmDbConfigured()) {
-        return res.status(503).json({
-          error:
-            'Novo CRM selecionado: defina NOVO_CRM_ENABLED=1 e NOVO_CRM_DATABASE_URL para o Meu Painel.',
-          crm_fonte: crmFonte,
-        });
-      }
-      const stats = await meuPainelStatsNovoCrm({
-        consultor,
-        from: statsFrom,
-        to: statsTo,
-        category,
-      });
-      return res.json({ consultor: consultor || null, is_admin: isAdmin, stats, crm_fonte: crmFonte });
+    const ready = assertCrmFonteReady(crmFonte);
+    if (!ready.ok) {
+      return res.status(ready.status).json({ error: ready.error, crm_fonte: crmFonte });
     }
-
-    const stats = await manualOutcomesRepo.meuPainelStats({
+    if (!isNovoCrmDbConfigured()) {
+      return res.status(503).json({
+        error:
+          'Novo CRM selecionado: defina NOVO_CRM_ENABLED=1 e NOVO_CRM_DATABASE_URL para o Meu Painel.',
+        crm_fonte: crmFonte,
+      });
+    }
+    const stats = await meuPainelStatsNovoCrm({
       consultor,
       from: statsFrom,
       to: statsTo,
       category,
     });
-    res.json({ consultor: consultor || null, is_admin: isAdmin, stats, crm_fonte: crmFonte });
+    return res.json({ consultor: consultor || null, is_admin: isAdmin, stats, crm_fonte: crmFonte });
   } catch (err) {
     handleError(res, err);
   }
@@ -457,75 +419,14 @@ router.delete('/meu-painel/leads/:responseId', async (req, res) => {
  *      outcome, motivo?, notes?, consultor_nome, occurred_at? }
  *  consultor_nome aceita o nome vindo do dcz (session full_name derivado).
  */
-router.post('/meu-painel/outcomes', async (req, res) => {
-  try {
-    if (!isDbConfigured()) {
-      return res.status(503).json({ error: 'DATABASE_URL não configurada.' });
-    }
-    const body = req.body ?? {};
-    const crmFonte = normalizeCrmFonte(body.crm_fonte);
-    if (crmFonte === 'novo_crm') {
-      const fonteReady = assertCrmFonteReady(crmFonte);
-      if (!fonteReady.ok) {
-        return res.status(fonteReady.status).json({ error: fonteReady.error, crm_fonte: crmFonte });
-      }
-      // Credenciais ok, mas write-path do Novo CRM ainda não foi ligado (fase 2).
-      return res.status(503).json({
-        error:
-          'Novo CRM selecionado: gravação de marcações no CRM novo ainda será ligada após mapear webhooks/tabelas.',
-        crm_fonte: crmFonte,
-      });
-    }
-    const category = String(body.category || '').trim();
-    const outcome = String(body.outcome || '').trim();
-    const consultorNome =
-      String(body.consultor_nome || body.consultorNome || '').trim().slice(0, 200);
-    const fullAccess = _hasFullAccess(req);
-    const rgmRaw = body.rgm ? String(body.rgm).trim() : null;
-    const rgm = rgmRaw ? (normalizeRgmCanonical(rgmRaw) || rgmRaw) : null;
-    const responseId = body.response_id ? String(body.response_id).trim() : null;
-    if (!VALID_MEU_PAINEL_CATEGORIES.has(category)) {
-      return res.status(400).json({ error: `category invalida: ${category}` });
-    }
-    if (!VALID_OUTCOMES.has(outcome)) {
-      return res.status(400).json({ error: `outcome invalido: ${outcome}. Use revertido | confirmado | sem_contato | outro` });
-    }
-    if (!consultorNome) {
-      return res.status(400).json({ error: 'consultor_nome e obrigatorio' });
-    }
-    if (!rgm && !body.master_key) {
-      return res.status(400).json({ error: 'rgm ou master_key e obrigatorio' });
-    }
-    if (responseId) {
-      await manualOutcomesRepo.assertCanSetResponseRgm(responseId, {
-        consultorNome,
-        fullAccess,
-        rgm,
-      });
-    }
-    const row = await manualOutcomesRepo.upsertOutcome({
-      category,
-      master_key: body.master_key ?? (rgm ? `RGM:${rgm}` : null),
-      rgm,
-      cpf: body.cpf ? String(body.cpf).trim() : null,
-      nome: body.nome ? String(body.nome).trim().slice(0, 200) : null,
-      protocolo: body.protocolo ? String(body.protocolo).trim() : null,
-      outcome,
-      motivo: body.motivo ? String(body.motivo).trim().slice(0, 500) : null,
-      notes: body.notes ? String(body.notes).trim().slice(0, 2000) : null,
-      consultor_nome: consultorNome,
-      occurred_at: body.occurred_at || null,
-    });
-    if (responseId) {
-      await manualOutcomesRepo.backfillResponseIdentity(responseId, {
-        rgm,
-        master_key: body.master_key ?? (rgm ? `RGM:${rgm}` : null),
-      });
-    }
-    res.status(201).json({ ok: true, outcome: row, crm_fonte: crmFonte });
-  } catch (err) {
-    handleError(res, err);
-  }
+router.post('/meu-painel/outcomes', async (_req, res) => {
+  // 01/12/2026: marcação manual de desfecho era do fluxo DataCrazy. No Novo CRM o
+  // desfecho vem da tabulação da conversa (conversation_close_tabulations).
+  res.status(410).json({
+    error:
+      'Marcação manual de desfecho desativada: o desfecho vem da tabulação da conversa no Novo CRM.',
+    crm_fonte: 'novo_crm',
+  });
 });
 
 router.get('/template-config', async (_req, res) => {
@@ -694,9 +595,11 @@ router.post('/:category/run-datacrazy-batch', requireApiKey, async (req, res) =>
       ? req.body.master_keys.map(String).filter((k) => k.length > 0)
       : undefined;
     const operatorNome = (req.body?.operator_nome ?? '').toString().trim() || null;
+    // Nome histórico da rota ("run-datacrazy-batch"): mantido por compatibilidade com o front.
+    // Desde 01/12/2026 só aplica a tag de ativação no Novo CRM; crm_fonte do corpo é ignorado.
     const crmFonte = normalizeCrmFonte(req.body?.crm_fonte ?? req.query?.crm_fonte);
     const fonteReady = assertCrmFonteReady(crmFonte);
-    if (crmFonte === 'novo_crm' && !fonteReady.ok) {
+    if (!fonteReady.ok) {
       return res.status(fonteReady.status).json({ error: fonteReady.error, crm_fonte: crmFonte });
     }
     const batchOpts = { limit, masterKeys, operatorNome, crmFonte };
@@ -706,7 +609,7 @@ router.post('/:category/run-datacrazy-batch', requireApiKey, async (req, res) =>
       res.status(202).json({ jobId, status: 'running', crm_fonte: crmFonte });
       (async () => {
         try {
-          const data = await runDatacrazyActivationBatch(
+          const data = await runActivationBatch(
             category,
             { ...batchOpts, jobId },
             {
@@ -731,7 +634,7 @@ router.post('/:category/run-datacrazy-batch', requireApiKey, async (req, res) =>
       return;
     }
 
-    const data = await runDatacrazyActivationBatch(category, batchOpts);
+    const data = await runActivationBatch(category, batchOpts);
     res.json(data);
   } catch (err) {
     handleError(res, err);
@@ -759,7 +662,7 @@ router.post('/:category/not-found-export.csv', async (req, res) => {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="ativacao-${category}-nao-encontrados-datacrazy.csv"`
+      `attachment; filename="ativacao-${category}-nao-encontrados.csv"`
     );
     res.send(csv);
   } catch (err) {
@@ -785,42 +688,12 @@ router.post('/:category/mark-dispatched', requireApiKey, async (req, res) => {
   }
 });
 
-router.post('/:category/datacrazy', async (req, res) => {
-  try {
-    if (!isDbConfigured()) {
-      return res.status(503).json({ error: 'DATABASE_URL não configurada.' });
-    }
-    const category = categorySlug(req);
-    assertActivationCategory(category);
-    const offset = req.body?.offset ?? req.query?.offset;
-    const limit = req.body?.limit ?? req.query?.limit;
-    const data = await enrichActivationWithDatacrazy(category, { offset, limit });
-    res.json(data);
-  } catch (err) {
-    handleError(res, err);
-  }
-});
-
 router.get('/docs-pendentes/list', async (_req, res) => {
   try {
     if (!isDbConfigured()) {
       return res.status(503).json({ error: 'DATABASE_URL não configurada.' });
     }
     const data = await getDocsPendentesActivationList();
-    res.json(data);
-  } catch (err) {
-    handleError(res, err);
-  }
-});
-
-router.post('/docs-pendentes/datacrazy', async (req, res) => {
-  try {
-    if (!isDbConfigured()) {
-      return res.status(503).json({ error: 'DATABASE_URL não configurada.' });
-    }
-    const offset = req.body?.offset ?? req.query?.offset;
-    const limit = req.body?.limit ?? req.query?.limit;
-    const data = await enrichDocsPendentesWithDatacrazy({ offset, limit });
     res.json(data);
   } catch (err) {
     handleError(res, err);

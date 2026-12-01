@@ -113,7 +113,7 @@ function emptyPainelOverviewForNovoCrm(opts = {}) {
         tipo: 'info',
         titulo: 'Novo CRM selecionado',
         detalhe:
-          'Fonte operacional trocada. Aguardando credenciais e webhooks do novo CRM — histórico DataCrazy permanece disponível ao voltar o toggle.',
+          'Aguardando credenciais e webhooks do Novo CRM.',
       },
       {
         tipo: 'warning',
@@ -517,7 +517,7 @@ export async function getPainelOverview(opts = {}) {
 
   return {
     crm_fonte: crmFonte,
-    crm_fonte_pronta: crmFonte === 'datacrazy' || isNovoCrmConfigured(),
+    crm_fonte_pronta: isNovoCrmConfigured(),
     perfil: {
       id: perfil.id,
       label: perfil.label,

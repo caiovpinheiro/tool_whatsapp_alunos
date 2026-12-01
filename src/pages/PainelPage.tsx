@@ -38,8 +38,7 @@ import {
   isAbaPermitida,
   readConsultorIdentity,
 } from '../services/meuPainelApi';
-import { CrmFonteToggle, useCrmFonte } from '../components/CrmFonteToggle';
-import { crmFonteLabel } from '../services/crmFonte';
+import { CRM_FONTE, crmFonteLabel } from '../services/crmFonte';
 
 type RangeKey = 'today' | '7d' | '30d' | '90d';
 const PAINEL_PERFIL_STORAGE = 'painel_perfil_v1';
@@ -814,7 +813,7 @@ export default function PainelPage() {
   const [range, setRange] = useState<RangeKey>('30d');
   const [perfil, setPerfil] = useState(readStoredPerfil);
   const [origemCaa, setOrigemCaa] = useState<PainelOrigemCaa>(readStoredOrigemCaa);
-  const [crmFonte, setCrmFonte] = useCrmFonte();
+  const crmFonte = CRM_FONTE;
   const [selectedDia, setSelectedDia] = useState<string | null>(null);
   const [data, setData] = useState<PainelOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -919,9 +918,9 @@ export default function PainelPage() {
             <h2 className="font-display text-xl font-extrabold tracking-tight text-gray-900">Painel Geral</h2>
             <p className="text-sm text-gray-500">
               {isCaa
-                ? `Gestão CAA — metas e respostas sem marcação${origemAtivo && origemLabel ? ` · ${origemLabel}` : ''}${isMovimentacaoInterna ? ' · movimentação DataCrazy' : ''}`
+                ? `Gestão CAA — metas e respostas sem marcação${origemAtivo && origemLabel ? ` · ${origemLabel}` : ''}${isMovimentacaoInterna ? ' · movimentação no CRM' : ''}`
                 : `${perfilLabel} — disparos e taxa de resposta`}
-              {` · fonte ${crmFonteLabel(crmFonte)}`}
+              {` · fonte ${crmFonteLabel()}`}
               {refDia
                 ? ` · dia ${refDia.split('-').reverse().join('/')}`
                 : data?.period.meta_referencia_dia
@@ -930,7 +929,6 @@ export default function PainelPage() {
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <CrmFonteToggle size="md" />
             <PerfilSwitcher
               perfilId={perfil}
               perfilLabel={perfilLabel}
