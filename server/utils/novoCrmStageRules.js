@@ -447,9 +447,21 @@ export function classifyMatriculado(matRow, ctx) {
   };
 }
 
+// Polos que o SIAA passou a mandar em 30/11/2026. O nome é o da alternativa
+// cadastrada no campo Polo do CRM, por isso "Sao mateus".
+const POLOS_NOVOS_CRM = [
+  ['sao mateus', 'Sao mateus'],
+  ['mateo bei', 'Sao mateus'],
+  ['cidade ademar', 'Cidade Ademar'],
+  ['vila gustavo', 'Vila Gustavo'],
+];
+
 export function titleCasePolo(raw) {
   let s = String(raw || '').trim();
   if (!s) return '';
+  const fold = s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const novo = POLOS_NOVOS_CRM.find(([chave]) => fold.includes(chave));
+  if (novo) return novo[1];
   s = s.replace(/^\d+\s*[-–]\s*/u, '');
   s = s.replace(/\b(CEB\s+)?POLO\s+/giu, '');
   s = s.replace(/\bSP_/giu, '');

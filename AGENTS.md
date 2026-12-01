@@ -14,6 +14,14 @@ Subagentes devem consultar antes de questionar/refazer escolhas já avaliadas.
 - **Histórico no banco (não apagar):** tabela `datacrazy_lead_cache`, colunas `datacrazy_lead_id` / `datacrazy_note_*`, respostas antigas em `activation_responses`, migrations. Leituras mantidas porque mudariam números: `COALESCE` com `datacrazy_lead_cache` em `manualOutcomesRepository` (Meu Painel legado) e o passo 5 de `backfillResponsesMissingIdentity`.
 - **O que não muda no Novo CRM:** `novoCrm*Service`, `novoCrmClient`, `runNovoCrmTagActivationBatch`, crons do espelho/provisão/flags, limpeza de tags `ativacao-*`, rotas `/api/maintenance/*novo-crm*`.
 
+### 2026-12-01 — Polos novos do SIAA no campo Polo do Novo CRM
+- **Modelo usado:** Claude Opus 5.5.
+- **Pedido:** desde 30/11 a planilha de matriculados traz `9205 - POLO SP_SÃO MATEUS (MATEO BEI)`, `9206 - POLO SP_CIDADE ADEMAR` e `9207 - POLO SP_VILA GUSTAVO (JD. BRASIL)`. O usuário criou no campo Polo do CRM as alternativas **"Sao mateus"**, **"Cidade Ademar"** e **"Vila Gustavo"**.
+- **Regra:** `titleCasePolo` (`server/utils/novoCrmStageRules.js`) devolve exatamente esses nomes para os 3 polos (`POLOS_NOVOS_CRM`), inclusive quando recebe o valor já gravado (a comparação da Att de campos não gera atualização à toa).
+- **Não muda:** os outros polos continuam no formato de sempre ("Ibirapuera (indianópolis)", "Sapopemba (vila Ema)"), para não regravar ~40 mil cards.
+- **Se a alternativa for renomeada no CRM**, trocar aqui e em `POLOS_NOVOS_CRM` do painel (`match_merge_lib.py`).
+- **Testes:** `server/utils/titleCasePolo.test.mjs` (`node --test`).
+
 ### 2026-11-04 — Calouro derivado da Data de Rematrícula (só Graduação)
 - **Modelo usado:** Opus.
 - **Regra:** campo Bwipo `Calouro` (SELECT Sim/Não, `NOVO_CRM_FIELD_CALOURO` = `cmw9k81si04n3oc01j7vuhd6l`) é preenchido pela Att de campos (`doFields`) do Novo CRM. Só nível **Graduação** (mesmo `normalizeNivelCrm` da etapa Grad/Pós): Data de Rematrícula preenchida → `Não`; vazia → `Sim`.
