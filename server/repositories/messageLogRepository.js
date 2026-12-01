@@ -13,7 +13,7 @@ export async function create(log, client) {
       log.campaignId || null,
       log.campaignContactId || null,
       log.direction,
-      log.provider || 'datacrazy',
+      log.provider || 'whatsapp',
       log.providerMessageId || null,
       log.normalizedPhone || null,
       log.templateName || null,

@@ -1,5 +1,7 @@
 /**
- * Fonte operacional do CRM (DataCrazy vs Novo CRM) durante a migração.
+ * Fonte operacional do CRM: sempre Novo CRM (DataCrazy removido em 01/12/2026).
+ * `normalizeCrmFonte` ignora o valor recebido e devolve 'novo_crm', para que
+ * clientes antigos que ainda mandem crm_fonte=datacrazy continuem funcionando.
  *
  * Env:
  *   NOVO_CRM_ENABLED=1
@@ -8,19 +10,14 @@
  *   NOVO_CRM_DATABASE_URL=postgres://...  (leitura Painel / campanhas)
  */
 
-export const CRM_FONTES = Object.freeze(['datacrazy', 'novo_crm']);
+export const CRM_FONTES = Object.freeze(['novo_crm']);
 
 /**
- * @param {unknown} raw
- * @returns {'datacrazy'|'novo_crm'}
+ * @param {unknown} _raw
+ * @returns {'novo_crm'}
  */
-export function normalizeCrmFonte(raw) {
-  const v = String(raw || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[-\s]+/g, '_');
-  if (v === 'novo_crm' || v === 'novo' || v === 'new_crm') return 'novo_crm';
-  return 'datacrazy';
+export function normalizeCrmFonte(_raw) {
+  return 'novo_crm';
 }
 
 /** Pronto pra leitura do Painel (Postgres do CRM). */
@@ -38,17 +35,15 @@ export function isNovoCrmApiConfigured() {
 }
 
 /**
- * @param {'datacrazy'|'novo_crm'} fonte
+ * @param {'novo_crm'} [_fonte]
  * @returns {{ ok: true } | { ok: false, status: number, error: string }}
  */
-export function assertCrmFonteReady(fonte) {
-  const f = normalizeCrmFonte(fonte);
-  if (f === 'datacrazy') return { ok: true };
+export function assertCrmFonteReady(_fonte) {
   if (isNovoCrmConfigured() || isNovoCrmApiConfigured()) return { ok: true };
   return {
     ok: false,
     status: 503,
     error:
-      'Novo CRM selecionado, mas ainda não configurado. Defina NOVO_CRM_ENABLED=1 e NOVO_CRM_API_TOKEN / NOVO_CRM_DATABASE_URL.',
+      'Novo CRM não configurado. Defina NOVO_CRM_ENABLED=1 e NOVO_CRM_API_TOKEN / NOVO_CRM_DATABASE_URL.',
   };
 }

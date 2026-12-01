@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import { whatsappClient } from '../services/whatsappClient.js';
-import { datacrazyClient } from '../services/datacrazyClient.js';
 
 const router = Router();
 
@@ -8,16 +7,13 @@ const router = Router();
  * GET /api/templates
  * Retorna a lista padronizada de templates disponíveis no provedor configurado.
  *
- * Provedor controlado por TEMPLATES_PROVIDER (whatsapp | datacrazy).
+ * Provedor único: WhatsApp Cloud API (TEMPLATES_PROVIDER=datacrazy, legado, é ignorado).
  */
 router.get('/', async (_req, res) => {
-  const provider = (process.env.TEMPLATES_PROVIDER || 'whatsapp').toLowerCase();
+  const provider = 'whatsapp';
 
   try {
-    const templates =
-      provider === 'datacrazy'
-        ? await datacrazyClient.listTemplates()
-        : await whatsappClient.listTemplates();
+    const templates = await whatsappClient.listTemplates();
 
     return res.json({ provider, templates });
   } catch (err) {

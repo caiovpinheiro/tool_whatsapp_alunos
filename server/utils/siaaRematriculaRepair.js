@@ -5,7 +5,7 @@ import {
   displayRgmFromRematriculaRow,
 } from './rgmDisplay.js';
 import { cpfDigitsFromExcelCell, phoneDigitsFromExcelCell } from './excelNumericCell.js';
-import { isPlaceholderContact } from './datacrazySearchTerm.js';
+import { isPlaceholderContact } from './contactSanitizer.js';
 
 function siaaPhoneFieldDigits(raw) {
   if (isPlaceholderContact(raw)) return '';

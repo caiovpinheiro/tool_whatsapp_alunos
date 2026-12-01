@@ -5,7 +5,7 @@
  *   - `activation_responses.consultor_responsavel_nome` (webhook do n8n)
  *   - `caa_protocols.consultor_responsavel_nome` (sync de desfecho CAA)
  *
- * O "consultor" aqui é quem ASSUMIU a conversa no DataCrazy após a resposta
+ * O "consultor" aqui é quem ASSUMIU a conversa no CRM após a resposta
  * (NÃO o operador que clicou em "Ativar"). Painel foca em CAA: a fonte de
  * reversões é `caa_protocols` cruzada com o nome do consultor capturado no
  * momento do desfecho.

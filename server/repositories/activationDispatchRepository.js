@@ -70,7 +70,7 @@ export async function recordDispatchEvent(event) {
     category,
     masterKey,
     status,
-    channel = 'datacrazy',
+    channel = 'manual',
     templateName = null,
     messageTier = null,
     datacrazyLeadId = null,
@@ -129,57 +129,4 @@ export async function countDispatched(category) {
     [category]
   );
   return rows[0]?.n ?? 0;
-}
-
-/**
- * Lista leads distintos disparados recentemente numa categoria, com datacrazy_lead_id preenchido.
- * Usado pelo sync de desfechos CAA.
- * @param {string} category
- * @param {number} days
- * @returns {Promise<Array<{ datacrazy_lead_id: string, rgm: string|null, nome: string|null, master_key: string|null }>>}
- */
-export async function listRecentDispatchedLeadsForCategory(category, days) {
-  const { rows } = await query(
-    `select distinct on (datacrazy_lead_id)
-            datacrazy_lead_id,
-            rgm,
-            nome,
-            master_key
-       from activation_dispatch_events
-      where category = $1
-        and status = 'sent'
-        and datacrazy_lead_id is not null
-        and created_at >= now() - ($2 || ' days')::interval
-      order by datacrazy_lead_id, created_at desc`,
-    [category, String(days)]
-  );
-  return rows;
-}
-
-/**
- * Último disparo bem-sucedido por master_key (qualquer categoria).
- * Usado no lookup local — evita API quando já ativamos a pessoa antes.
- * @param {string[]} masterKeys
- * @returns {Promise<Map<string, { master_key: string, datacrazy_lead_id: string, nome: string|null, telefone: string|null, email: string|null, rgm: string|null }>>}
- */
-export async function getSentLeadsByMasterKeys(masterKeys) {
-  const keys = [...new Set(masterKeys.filter(Boolean))];
-  if (!keys.length) return new Map();
-  const { rows } = await query(
-    `select distinct on (master_key)
-            master_key,
-            datacrazy_lead_id,
-            nome,
-            telefone,
-            email,
-            rgm
-       from activation_dispatch_events
-      where status = 'sent'
-        and datacrazy_lead_id is not null
-        and trim(datacrazy_lead_id) <> ''
-        and master_key = any($1::text[])
-      order by master_key, created_at desc`,
-    [keys]
-  );
-  return new Map(rows.map((r) => [r.master_key, r]));
 }

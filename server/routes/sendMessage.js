@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { datacrazyClient } from '../services/datacrazyClient.js';
+import { messagingProvider } from '../services/messagingProvider.js';
 import { requireApiKey } from '../middleware/requireApiKey.js';
 
 const router = Router();
@@ -33,7 +33,7 @@ router.post('/', requireApiKey, async (req, res) => {
   }
 
   try {
-    const result = await datacrazyClient.sendTemplateMessage({
+    const result = await messagingProvider.sendTemplateMessage({
       phone,
       templateName,
       language: language || 'pt_BR',

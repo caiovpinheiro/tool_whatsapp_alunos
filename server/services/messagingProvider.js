@@ -1,30 +1,37 @@
-import { datacrazyClient } from './datacrazyClient.js';
 import { whatsappClient } from './whatsappClient.js';
 
 /**
- * Provider único de envio de mensagens. Configurável via:
- *   MESSAGES_PROVIDER=whatsapp   (default — Cloud API da Meta, recomendado)
- *   MESSAGES_PROVIDER=datacrazy  (envia via DataCrazy CRM)
+ * Provider único de envio de mensagens: WhatsApp Cloud API (Meta).
  *
- * Os argumentos esperados são iguais entre os dois:
- *   { phone, templateName, language, variables, templateComponents }
+ * MESSAGES_PROVIDER=datacrazy é um valor legado (DataCrazy removido em 01/12/2026):
+ * é tratado como "whatsapp" com um aviso no log, para não derrubar envios se o
+ * valor antigo ainda estiver no ambiente.
+ *
+ * Argumentos: { phone, templateName, language, variables, templateComponents }
  */
 
+let warnedLegacyProvider = false;
+
 export function getMessagesProviderName() {
-  return (process.env.MESSAGES_PROVIDER || 'whatsapp').toLowerCase();
+  const raw = (process.env.MESSAGES_PROVIDER || 'whatsapp').toLowerCase();
+  if (raw === 'datacrazy') {
+    if (!warnedLegacyProvider) {
+      warnedLegacyProvider = true;
+      console.warn(
+        '[messagingProvider] MESSAGES_PROVIDER=datacrazy é legado (DataCrazy removido); usando whatsapp. Atualize o ambiente.'
+      );
+    }
+    return 'whatsapp';
+  }
+  return raw;
 }
 
 export async function sendTemplateMessage(params) {
   const provider = getMessagesProviderName();
-  if (provider === 'datacrazy') {
-    return datacrazyClient.sendTemplateMessage(params);
-  }
   if (provider === 'whatsapp' || provider === 'meta' || provider === 'cloud') {
     return whatsappClient.sendTemplateMessage(params);
   }
-  const err = new Error(
-    `MESSAGES_PROVIDER inválido: "${provider}" (esperado "whatsapp" ou "datacrazy")`
-  );
+  const err = new Error(`MESSAGES_PROVIDER inválido: "${provider}" (esperado "whatsapp")`);
   err.status = 500;
   throw err;
 }

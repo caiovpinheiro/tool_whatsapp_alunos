@@ -4,7 +4,7 @@
  */
 import { parseExcelNumericCell, phoneDigitsFromExcelCell } from '../utils/excelNumericCell.js';
 import { repairSiaaRematriculaRow, buildSiaaCelularFromDddAndFone } from '../utils/siaaRematriculaRepair.js';
-import { sanitizeContactPhone, isPlaceholderContact } from '../utils/datacrazySearchTerm.js';
+import { sanitizeContactPhone, isPlaceholderContact } from '../utils/contactSanitizer.js';
 
 /** @type {[string, Record<string, unknown>, string, string][]} */
 const CASES = [
