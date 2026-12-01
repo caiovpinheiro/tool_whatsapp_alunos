@@ -19,7 +19,6 @@ import {
   hasFullAccess,
   readConsultorIdentity,
 } from '../services/meuPainelApi';
-import { CrmFonteToggle } from './CrmFonteToggle';
 
 interface HeaderProps {
   onShowHistory?: () => void;
@@ -126,7 +125,6 @@ export function Header({ onShowHistory, showHistoryButton = true }: HeaderProps)
           </Link>
 
           <div className="flex items-center gap-2 shrink-0">
-            <CrmFonteToggle />
             {showHistoryButton && onShowHistory && (
               <button
                 type="button"

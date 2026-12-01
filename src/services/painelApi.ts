@@ -131,7 +131,7 @@ export interface PainelAlerta {
 }
 
 export interface PainelOverviewData {
-  crm_fonte?: 'datacrazy' | 'novo_crm';
+  crm_fonte?: CrmFonte;
   crm_fonte_pronta?: boolean;
   perfil: PainelPerfil;
   perfis_disponiveis: PainelPerfilOption[];
@@ -260,7 +260,7 @@ export async function fetchPainelOverview(opts?: {
       perfil: opts?.perfil || 'caa',
       ref_dia: opts?.ref_dia || null,
       origem_ativacao: opts?.origem_ativacao || null,
-      crm_fonte: opts?.crm_fonte || 'datacrazy',
+      crm_fonte: opts?.crm_fonte || 'novo_crm',
     }),
   });
   const raw = await res.text();

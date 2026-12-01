@@ -47,7 +47,7 @@ export function extractVariableNames(text: string): string[] {
 
 /**
  * Concatena os textos do corpo de um template do WhatsApp para uso no preview.
- * TODO [CURSOR]: ajustar caso o template venha em outro formato (ex.: DataCrazy).
+ * TODO [CURSOR]: ajustar caso o template venha em outro formato (ex.: outro provedor).
  */
 export function getTemplateBodyText(template: WhatsAppTemplate | null): string {
   if (!template) return '';

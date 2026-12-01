@@ -2,21 +2,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Eye,
   EyeOff,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   RefreshCw,
   Send,
   CheckCircle,
   XCircle,
-  PhoneOff,
   HelpCircle,
   TrendingUp,
   Edit3,
   AlertCircle,
-  UserPlus,
-  Plus,
-  Trash2,
 } from 'lucide-react';
 import { Header } from '../components/Header';
 import { OutcomeMarkerModal } from '../components/OutcomeMarkerModal';
@@ -26,28 +21,23 @@ import {
   CATEGORY_LABEL,
   getMeuPainelBaseLabel,
   MEU_PAINEL_CATEGORIES,
-  OUTCOME_LABEL,
   OUTCOME_SHORT_LABEL,
   OUTCOME_TONE,
   RETENTION_SHORT_LABEL,
   RETENTION_TONE,
   fetchMeuPainelList,
   fetchMeuPainelStats,
-  fetchMeuPainelOrigemStats,
   MEU_PAINEL_PAGE_SIZES,
-  deleteManualLead,
   fetchConsultoresDistintos,
   getConsultoresAcademicos,
   hasFullAccess,
   readConsultorIdentity,
   type MeuPainelCategory,
   type MeuPainelItem,
-  type MeuPainelOrigemCount,
   type MeuPainelPageSize,
   type MeuPainelStats,
   type OutcomeKind,
 } from '../services/meuPainelApi';
-import { useCrmFonte } from '../components/CrmFonteToggle';
 import { crmFonteLabel } from '../services/crmFonte';
 
 type RangeKey = 'today' | '7d' | '30d' | '90d' | 'all';
@@ -113,8 +103,6 @@ function presetDateRange(range: RangeKey): { from: string | null; to: string | n
 
 export default function MeuPainelPage() {
   const identity = useMemo(() => readConsultorIdentity(), []);
-  const [crmFonte] = useCrmFonte();
-  const novoCrm = crmFonte === 'novo_crm';
   // "isAdmin" aqui = poder pleno (admin OU Supervisor Acadêmico). Mantém o nome
   // legado pra não trocar 20 lugares; semântica ampliada na decisão de 10/06/2026.
   const isAdmin = hasFullAccess(identity);
@@ -134,7 +122,6 @@ export default function MeuPainelPage() {
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [stats, setStats] = useState<MeuPainelStats>(EMPTY_STATS);
-  const [origemCounts, setOrigemCounts] = useState<MeuPainelOrigemCount[]>([]);
   const [items, setItems] = useState<MeuPainelItem[]>([]);
   const [listTotal, setListTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -145,8 +132,6 @@ export default function MeuPainelPage() {
   const [modalItem, setModalItem] = useState<MeuPainelItem | null>(null);
   const [assignItem, setAssignItem] = useState<MeuPainelItem | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [origemDetalhado, setOrigemDetalhado] = useState(false);
   /** false = todos os leads; true = só Wesley/Danubia (consultor preenchido). */
   const [somenteAtribuidos, setSomenteAtribuidos] = useState(false);
 
@@ -215,12 +200,8 @@ export default function MeuPainelPage() {
   const reloadSummary = useCallback(async () => {
     if (!consultorParaApi) return;
     try {
-      const [s, o] = await Promise.all([
-        fetchMeuPainelStats(listFiltersBase),
-        fetchMeuPainelOrigemStats(listFiltersBase),
-      ]);
+      const s = await fetchMeuPainelStats(listFiltersBase);
       setStats(s.stats);
-      setOrigemCounts(o.items);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erro ao carregar';
       setError(msg);
@@ -269,10 +250,6 @@ export default function MeuPainelPage() {
   }, [consultorParaApi, reloadSummary, reloadList]);
 
   useEffect(() => {
-    void reload();
-  }, [crmFonte]); // eslint-disable-line react-hooks/exhaustive-deps -- troca de fonte recarrega o painel
-
-  useEffect(() => {
     setPage(1);
   }, [listFiltersBase]);
 
@@ -312,30 +289,7 @@ export default function MeuPainelPage() {
     reloadList();
   }, [reloadList]);
 
-  async function handleDeleteManual(it: MeuPainelItem) {
-    if (!it.is_manual) return;
-    const label = it.nome || it.rgm || 'este lead';
-    if (!window.confirm(`Excluir "${label}"?\n\nSó leads criados manualmente podem ser removidos.`)) {
-      return;
-    }
-    setDeletingId(it.response_id);
-    try {
-      await deleteManualLead(it.response_id);
-      await reload();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Erro ao excluir';
-      window.alert(msg);
-    } finally {
-      setDeletingId(null);
-    }
-  }
-
   const totalPages = Math.max(1, Math.ceil(listTotal / pageSize));
-
-  const origemCountsTotal = useMemo(
-    () => origemCounts.reduce((sum, row) => sum + row.total, 0),
-    [origemCounts]
-  );
 
   const safePage = Math.min(page, totalPages);
   const rangeStart = listTotal === 0 ? 0 : (safePage - 1) * pageSize + 1;
@@ -348,15 +302,12 @@ export default function MeuPainelPage() {
       <Header showHistoryButton={false} />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
-        {novoCrm && (
-          <div className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
-            <strong>Fonte: {crmFonteLabel('novo_crm')}</strong>
-            {' — '}
-            desfecho vem da tabulação <strong>Retido?</strong> (Sim/Não) ao fechar a conversa no CRM.
-            Não há marcação manual neste modo. Histórico DataCrazy aparece com badge Legado.
-            Para voltar ao fluxo antigo, use o toggle no Painel.
-          </div>
-        )}
+        <div className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
+          <strong>Fonte: {crmFonteLabel()}</strong>
+          {' — '}
+          desfecho vem da tabulação <strong>Retido?</strong> (Sim/Não) ao fechar a conversa no CRM.
+          Não há marcação manual. O histórico anterior ao Novo CRM aparece com badge Legado.
+        </div>
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
             <h1 className="text-xl sm:text-2xl font-semibold text-gray-900 flex items-center gap-2">
@@ -372,16 +323,6 @@ export default function MeuPainelPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            {!novoCrm && category === 'processos-caa' && (
-              <button
-                type="button"
-                onClick={() => setCreateOpen(true)}
-                className="inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-whatsapp-600 hover:bg-whatsapp-700 rounded-lg"
-              >
-                <Plus className="w-4 h-4" />
-                Criar pessoa
-              </button>
-            )}
             {isAdmin && (
               <button
                 type="button"
@@ -506,82 +447,13 @@ export default function MeuPainelPage() {
         </div>
 
         {/* KPIs */}
-        {novoCrm ? (
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-            <StatCard tone="sky" Icon={Send} label="Atribuídos" value={fmtInt(stats.total_atribuido)} hint="ativação / resposta / tabulação" loading={loading} />
-            <StatCard tone="indigo" Icon={Edit3} label="Tabulados" value={fmtInt(stats.total_tabulado ?? stats.total_marcado)} hint="fecharam conversa com Retido?" loading={loading} />
-            <StatCard tone="emerald" Icon={CheckCircle} label="Retidos" value={fmtInt(stats.total_retido ?? stats.total_revertido)} hint={`Sim · ${fmtPct(stats.taxa_retencao ?? stats.taxa_reversao)}`} loading={loading} />
-            <StatCard tone="rose" Icon={XCircle} label="Não retidos" value={fmtInt(stats.total_nao_retido ?? stats.total_confirmado)} hint="Não" loading={loading} />
-            <StatCard tone="amber" Icon={HelpCircle} label="Pendentes" value={fmtInt(stats.total_pendente ?? stats.total_sem_contato)} hint="ainda sem tabulação" loading={loading} />
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
-            <StatCard tone="sky"     Icon={Send}        label="Atribuídos"  value={fmtInt(stats.total_atribuido)} hint="recebidos no período" loading={loading} />
-            <StatCard tone="indigo"  Icon={Edit3}       label="Marcados"    value={fmtInt(stats.total_marcado)}   hint="por data da marcação" loading={loading} />
-            <StatCard tone="emerald" Icon={CheckCircle} label="Revertidos"  value={fmtInt(stats.total_revertido)} hint={`por data do revertimento · ${fmtPct(stats.taxa_reversao)}`} loading={loading} />
-            <StatCard tone="rose"    Icon={XCircle}     label="Confirmados" value={fmtInt(stats.total_confirmado)} loading={loading} />
-            <StatCard tone="amber"   Icon={PhoneOff}    label="Sem contato" value={fmtInt(stats.total_sem_contato)} loading={loading} />
-            <StatCard tone="gray"    Icon={HelpCircle}  label="Outro"       value={fmtInt(stats.total_outro)} loading={loading} />
-          </div>
-        )}
-
-        {/* Contagem por origem_ativacao (coluna BASE) — recolhido por padrão */}
-        {!novoCrm && origemCounts.length > 0 && (
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-            <div
-              className={`px-4 py-3 flex items-center justify-between gap-2 ${
-                origemDetalhado ? 'border-b border-gray-100' : ''
-              }`}
-            >
-              <h2 className="text-sm font-semibold text-gray-800">Por origem de ativação</h2>
-              <div className="flex items-center gap-3 shrink-0">
-                <span className="text-xs text-gray-500">{fmtInt(origemCountsTotal)} no período</span>
-                <button
-                  type="button"
-                  onClick={() => setOrigemDetalhado((v) => !v)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-gray-600 hover:text-gray-900 border border-gray-200 rounded-md hover:bg-gray-50 transition-colors"
-                >
-                  {origemDetalhado ? 'Ocultar' : 'Detalhar'}
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 transition-transform ${origemDetalhado ? 'rotate-180' : ''}`}
-                  />
-                </button>
-              </div>
-            </div>
-            {origemDetalhado && (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <tbody>
-                    {origemCounts.map((row, idx) => {
-                      const pct = origemCountsTotal > 0 ? row.total / origemCountsTotal : 0;
-                      return (
-                        <tr key={row.key} className="hover:bg-gray-50/60">
-                          <td
-                            className={`px-3 py-2.5 ${idx > 0 ? 'border-t border-gray-100' : ''}`}
-                          >
-                            <div className="flex items-center justify-between gap-3 mb-1.5">
-                              <span className="font-medium text-gray-700 truncate">{row.label}</span>
-                              <span className="font-bold text-gray-900 tabular-nums shrink-0">
-                                {fmtInt(row.total)}
-                                <span className="ml-1.5 font-normal text-gray-500">({fmtPct(pct)})</span>
-                              </span>
-                            </div>
-                            <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
-                              <div
-                                className="h-full rounded-full bg-whatsapp-500 transition-all"
-                                style={{ width: `${Math.max(pct * 100, row.total > 0 ? 2 : 0)}%` }}
-                              />
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        )}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <StatCard tone="sky" Icon={Send} label="Atribuídos" value={fmtInt(stats.total_atribuido)} hint="ativação / resposta / tabulação" loading={loading} />
+          <StatCard tone="indigo" Icon={Edit3} label="Tabulados" value={fmtInt(stats.total_tabulado ?? stats.total_marcado)} hint="fecharam conversa com Retido?" loading={loading} />
+          <StatCard tone="emerald" Icon={CheckCircle} label="Retidos" value={fmtInt(stats.total_retido ?? stats.total_revertido)} hint={`Sim · ${fmtPct(stats.taxa_retencao ?? stats.taxa_reversao)}`} loading={loading} />
+          <StatCard tone="rose" Icon={XCircle} label="Não retidos" value={fmtInt(stats.total_nao_retido ?? stats.total_confirmado)} hint="Não" loading={loading} />
+          <StatCard tone="amber" Icon={HelpCircle} label="Pendentes" value={fmtInt(stats.total_pendente ?? stats.total_sem_contato)} hint="ainda sem tabulação" loading={loading} />
+        </div>
 
         {error && (
           <div className="rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-700 px-3 py-2 flex items-start gap-2">
@@ -641,49 +513,35 @@ export default function MeuPainelPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="bg-gray-50 text-gray-600">
-                {novoCrm ? (
-                  <tr>
-                    <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Aluno</th>
-                    <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Lead / Deal</th>
-                    <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">RGM</th>
-                    <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Base</th>
-                    <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Retido?</th>
-                    <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Tabulado por</th>
-                    <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Tabulado em</th>
-                    <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Estágio</th>
-                    <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Datas</th>
-                    <th className="px-3 py-2 text-right font-semibold uppercase tracking-wider">Ação</th>
-                  </tr>
-                ) : (
-                  <tr>
-                    <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Recebido</th>
-                    <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Base</th>
-                    <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Aluno</th>
-                    <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">RGM</th>
-                    <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Consultor</th>
-                    <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">CAA</th>
-                    <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Marcação</th>
-                    <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Marcado em</th>
-                    <th className="px-3 py-2 text-right font-semibold uppercase tracking-wider">Ação</th>
-                  </tr>
-                )}
+                <tr>
+                  <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Aluno</th>
+                  <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Lead / Deal</th>
+                  <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">RGM</th>
+                  <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Base</th>
+                  <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Retido?</th>
+                  <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Tabulado por</th>
+                  <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Tabulado em</th>
+                  <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Estágio</th>
+                  <th className="px-3 py-2 text-left font-semibold uppercase tracking-wider">Datas</th>
+                  <th className="px-3 py-2 text-right font-semibold uppercase tracking-wider">Ação</th>
+                </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {listLoading && items.length === 0 ? (
                   <tr>
-                    <td colSpan={novoCrm ? 10 : 9} className="px-3 py-8 text-center text-gray-500">
+                    <td colSpan={10} className="px-3 py-8 text-center text-gray-500">
                       Carregando…
                     </td>
                   </tr>
                 ) : items.length === 0 ? (
                   <tr>
-                    <td colSpan={novoCrm ? 10 : 9} className="px-3 py-10 text-center text-gray-500">
+                    <td colSpan={10} className="px-3 py-10 text-center text-gray-500">
                       {appliedSearch
                         ? 'Nenhum lead encontrado para esta busca.'
                         : 'Nenhum lead atribuído ao seu nome no período selecionado.'}
                     </td>
                   </tr>
-                ) : novoCrm ? (
+                ) : (
                   items.map((it) => (
                     <tr key={it.response_id} className="hover:bg-gray-50/60">
                       <td className="px-3 py-2 max-w-[200px]">
@@ -792,89 +650,6 @@ export default function MeuPainelPage() {
                         ) : (
                           <span className="text-gray-400">—</span>
                         )}
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  items.map((it) => (
-                    <tr key={it.response_id} className="hover:bg-gray-50/60">
-                      <td className="px-3 py-2 text-gray-600 whitespace-nowrap">
-                        {fmtDateTime(it.received_at)}
-                      </td>
-                      <td className="px-3 py-2 text-gray-700 whitespace-nowrap">
-                        {getMeuPainelBaseLabel(it.category, it.origem_ativacao)}
-                      </td>
-                      <td className="px-3 py-2 max-w-[220px]">
-                        <p className="font-medium text-gray-900 truncate" title={it.nome || ''}>
-                          {it.nome || '—'}
-                        </p>
-                        {it.telefone && (
-                          <p className="text-[11px] text-gray-500 truncate">{it.telefone}</p>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-gray-700 whitespace-nowrap">
-                        {it.rgm || '—'}
-                      </td>
-                      <td className="px-3 py-2 text-gray-700 max-w-[140px] truncate" title={it.consultor_responsavel_nome || ''}>
-                        {it.consultor_responsavel_nome || '—'}
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        <CaaStatusPill status={it.caa_status} />
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        {it.outcome ? (
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-semibold ${OUTCOME_TONE[it.outcome as OutcomeKind]}`}>
-                            {OUTCOME_SHORT_LABEL[it.outcome as OutcomeKind]}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-gray-400 italic">não marcado</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 text-gray-600 whitespace-nowrap">
-                        {it.outcome_occurred_at ? (
-                          <span title={OUTCOME_LABEL[it.outcome as OutcomeKind]}>
-                            {fmtDateTime(it.outcome_occurred_at)}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-gray-400">—</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5 justify-end">
-                          {isAdmin && (
-                            <button
-                              type="button"
-                              onClick={() => setAssignItem(it)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-md"
-                              title={it.consultor_responsavel_nome
-                                ? `Reatribuir (atual: ${it.consultor_responsavel_nome})`
-                                : 'Atribuir consultor'}
-                            >
-                              <UserPlus className="w-3 h-3" />
-                              {it.consultor_responsavel_nome ? 'Reatribuir' : 'Atribuir'}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setModalItem(it)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-whatsapp-700 bg-whatsapp-50 hover:bg-whatsapp-100 border border-whatsapp-200 rounded-md"
-                          >
-                            <Edit3 className="w-3 h-3" />
-                            {it.outcome ? 'Editar' : 'Marcar'}
-                          </button>
-                          {it.is_manual && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteManual(it)}
-                              disabled={deletingId === it.response_id}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md disabled:opacity-50"
-                              title="Excluir cadastro manual"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                              Excluir
-                            </button>
-                          )}
-                        </div>
                       </td>
                     </tr>
                   ))
@@ -991,33 +766,6 @@ function StatCard({ tone, Icon, label, value, hint, loading }: StatCardProps) {
       </div>
       {hint && <div className="text-[11px] opacity-80 mt-0.5">{hint}</div>}
     </div>
-  );
-}
-
-const CAA_STATUS_TONE: Record<string, string> = {
-  open: 'bg-blue-50 text-blue-700 border-blue-200',
-  won_reverted: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  lost_confirmed: 'bg-rose-50 text-rose-700 border-rose-200',
-  lost_canceled: 'bg-amber-50 text-amber-700 border-amber-200',
-  unknown: 'bg-gray-50 text-gray-600 border-gray-200',
-};
-
-const CAA_STATUS_LABEL: Record<string, string> = {
-  open: 'Aberto',
-  won_reverted: 'Revertido (CAA)',
-  lost_confirmed: 'Cancelado (CAA)',
-  lost_canceled: 'Desistiu',
-  unknown: 'Desconhecido',
-};
-
-function CaaStatusPill({ status }: { status: string | null }) {
-  if (!status) return <span className="text-[11px] text-gray-400 italic">sem CAA</span>;
-  const tone = CAA_STATUS_TONE[status] || CAA_STATUS_TONE.unknown;
-  const label = CAA_STATUS_LABEL[status] || status;
-  return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-semibold ${tone}`}>
-      {label}
-    </span>
   );
 }
 

@@ -258,7 +258,7 @@ function BlockCard({ b, byCiclo, availableCiclos, expanded, onToggle }: BlockCar
           <dd className="text-rose-700/90 mt-1 leading-snug">{primaryDesc}</dd>
           {showActivationHint && (
             <dd className="text-[10px] text-rose-800/90 mt-2 leading-snug">
-              Para buscar e ativar no DataCrazy, use{' '}
+              Para ativar no Novo CRM, use{' '}
               <Link to="/?mode=activation" className="font-medium text-whatsapp-700 hover:underline">
                 Disparador → Ativação por bases
               </Link>

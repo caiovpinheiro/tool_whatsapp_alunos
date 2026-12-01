@@ -28,7 +28,7 @@ const OPTIONS: Array<{
   {
     id: 'activation',
     title: 'Ativação por bases',
-    description: 'Docs, inadimplentes, Blackboard e CAA: buscar no DataCrazy e disparar templates.',
+    description: 'Docs, inadimplentes, Blackboard e CAA: aplicar a tag de ativação no Novo CRM.',
     icon: Zap,
   },
   {

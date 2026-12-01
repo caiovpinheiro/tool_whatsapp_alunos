@@ -1,4 +1,5 @@
 import { apiAuthHeaders } from './apiAuth';
+import type { CrmFonte } from './crmFonte';
 
 async function jsonFetch<T>(input: string, init?: RequestInit): Promise<T> {
   const response = await fetch(input, {
@@ -70,15 +71,6 @@ export interface ActivationListItem {
   master_key?: string;
 }
 
-export interface DatacrazyLeadSummary {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  source: string;
-  tags: string[];
-}
-
 export interface ActivationListResponse {
   category?: ActivationCategory;
   total: number;
@@ -91,12 +83,6 @@ export interface ActivationListResponse {
   already_dispatched_in_db?: number;
   exclude_dispatched?: boolean;
   generated_at: string;
-}
-
-export interface EnrichedActivationItem extends ActivationListItem {
-  datacrazy_found: boolean;
-  datacrazy: DatacrazyLeadSummary | null;
-  datacrazy_error?: string;
 }
 
 export type ActivationMessageTier = 'first' | 'repeat' | 'fifth';
@@ -181,31 +167,25 @@ export interface ActivationRosterKeysResponse {
   generated_at: string;
 }
 
-export interface DatacrazyBatchNotFoundItem extends ActivationListItem {
+export interface ActivationBatchNotFoundItem extends ActivationListItem {
   message_tier?: ActivationMessageTier;
   template_name?: string | null;
 }
 
-export interface DatacrazyBatchResponse {
+export interface ActivationBatchResponse {
   category: ActivationCategory;
   processed: number;
   sent: number;
   not_found: number;
   failed: number;
   skipped: number;
-  not_found_items: DatacrazyBatchNotFoundItem[];
+  not_found_items: ActivationBatchNotFoundItem[];
   results: Array<
     ActivationRosterItem & {
       status: string;
       error?: string;
-      datacrazy?: DatacrazyLeadSummary | null;
     }
   >;
-  datacrazy_pages?: number;
-  datacrazy_leads_scanned?: number;
-  /** Disparo interrompido porque origem_ativacao não gravou no CRM. */
-  origem_ativacao_blocked?: boolean;
-  origem_ativacao_error?: string | null;
   message?: string | null;
 }
 
@@ -233,26 +213,8 @@ export interface ActivationJobProgress {
   cancel_requested?: boolean;
   started_at: string;
   finished_at: string | null;
-  result: DatacrazyBatchResponse | null;
+  result: ActivationBatchResponse | null;
   error: string | null;
-}
-
-export interface DatacrazyEnrichResponse {
-  category?: ActivationCategory;
-  total: number;
-  offset: number;
-  limit: number;
-  processed: number;
-  found: number;
-  not_found: number;
-  errors: number;
-  results: EnrichedActivationItem[];
-  has_more: boolean;
-  next_offset: number;
-  mode?: string;
-  datacrazy_pages?: number;
-  datacrazy_leads_scanned?: number;
-  datacrazy_early_stop?: boolean;
 }
 
 export const activationApi = {
@@ -379,13 +341,14 @@ export const activationApi = {
     return jsonFetch<ActivationRosterKeysResponse>(`/api/activation/${category}/roster/keys${q}`);
   },
 
-  runDatacrazyBatch(
+  /** A URL mantém o nome histórico "run-datacrazy-batch" (compatibilidade); aplica a tag no Novo CRM. */
+  runActivationBatch(
     category: ActivationCategory,
     opts?: {
       limit?: number;
       masterKeys?: string[];
       operatorNome?: string;
-      crmFonte?: 'datacrazy' | 'novo_crm';
+      crmFonte?: CrmFonte;
     }
   ) {
     const body: Record<string, unknown> = { limit: opts?.limit ?? 0 };
@@ -398,18 +361,18 @@ export const activationApi = {
     if (opts?.crmFonte) {
       body.crm_fonte = opts.crmFonte;
     }
-    return jsonFetch<DatacrazyBatchResponse>(`/api/activation/${category}/run-datacrazy-batch`, {
+    return jsonFetch<ActivationBatchResponse>(`/api/activation/${category}/run-datacrazy-batch`, {
       method: 'POST',
       body: JSON.stringify(body),
     });
   },
 
-  runDatacrazyBatchAsync(
+  runActivationBatchAsync(
     category: ActivationCategory,
     opts?: {
       masterKeys?: string[];
       operatorNome?: string;
-      crmFonte?: 'datacrazy' | 'novo_crm';
+      crmFonte?: CrmFonte;
     }
   ): Promise<{ jobId: string; status: 'running' }> {
     const body: Record<string, unknown> = { limit: 0 };
@@ -438,7 +401,7 @@ export const activationApi = {
     });
   },
 
-  async downloadNotFoundCsv(category: ActivationCategory, items: DatacrazyBatchNotFoundItem[]) {
+  async downloadNotFoundCsv(category: ActivationCategory, items: ActivationBatchNotFoundItem[]) {
     const res = await fetch(`/api/activation/${category}/not-found-export.csv`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'text/csv' },
@@ -452,26 +415,14 @@ export const activationApi = {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `ativacao-${category}-nao-encontrados-datacrazy.csv`;
+    a.download = `ativacao-${category}-nao-encontrados.csv`;
     a.click();
     URL.revokeObjectURL(url);
-  },
-
-  datacrazyEnrich(category: ActivationCategory, opts?: { offset?: number; limit?: number }) {
-    return jsonFetch<DatacrazyEnrichResponse>(`/api/activation/${category}/datacrazy`, {
-      method: 'POST',
-      body: JSON.stringify({ offset: opts?.offset ?? 0, limit: opts?.limit ?? 0 }),
-    });
   },
 
   exportCsvUrl(category: ActivationCategory, opts?: { includeSent?: boolean }) {
     const q = opts?.includeSent ? '?include_sent=true' : '';
     return `/api/activation/${category}/export.csv${q}`;
-  },
-
-  /** @deprecated use datacrazyEnrich('docs-pendentes') */
-  docsPendentesDatacrazyEnrich(opts?: { offset?: number; limit?: number }) {
-    return this.datacrazyEnrich('docs-pendentes', opts);
   },
 
   /** @deprecated use exportCsvUrl('docs-pendentes') */

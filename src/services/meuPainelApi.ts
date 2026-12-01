@@ -1,5 +1,5 @@
 import { apiAuthHeaders } from './apiAuth';
-import { readCrmFonte } from './crmFonte';
+import { readCrmFonte, type CrmFonte } from './crmFonte';
 
 /** Categorias aceitas no backend (espelha VALID_MEU_PAINEL_CATEGORIES). */
 export const MEU_PAINEL_CATEGORIES = [
@@ -135,7 +135,7 @@ export interface MeuPainelFilters {
   somente_atribuidos?: boolean | string | number | null;
   limit?: number;
   offset?: number;
-  crm_fonte?: 'datacrazy' | 'novo_crm' | null;
+  crm_fonte?: CrmFonte | null;
 }
 
 async function jsonFetch<T>(input: string, init?: RequestInit): Promise<T> {
@@ -210,8 +210,8 @@ export interface CreateOutcomePayload {
   role?: string | null;
   categoria?: string | null;
   occurred_at?: string | null;
-  /** Fonte operacional: datacrazy | novo_crm (default = preferência local). */
-  crm_fonte?: 'datacrazy' | 'novo_crm' | null;
+  /** Fonte operacional: sempre novo_crm. */
+  crm_fonte?: CrmFonte | null;
 }
 
 export async function createOutcome(payload: CreateOutcomePayload) {

@@ -67,7 +67,7 @@ export function ConsultoresPanel() {
             Por consultor — CAA
           </h3>
           <p className="text-xs text-slate-500 mt-1">
-            Atribuído pelo campo "consultor responsável" do DataCrazy no momento do
+            Atribuído pelo campo "consultor responsável" do CRM no momento do
             desfecho. Operadores que clicam em "Ativar" não aparecem aqui.
           </p>
         </div>
