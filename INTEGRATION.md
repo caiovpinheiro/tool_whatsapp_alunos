@@ -192,7 +192,7 @@ Todas em `/api/*`:
 | `/api/journey-settings` | settings globais/por turma | parcial |
 | `/api/reports` | painéis (overview, CAA, conversão, consultores) | parcial |
 | `/api/base-uploads` | upload de XLSX (6 categorias) | parcial |
-| `/api/activation` | filas, batch DataCrazy, respostas | parcial |
+| `/api/activation` | filas, ativação por tag no Novo CRM, respostas | parcial |
 | `/api/maintenance` | crons manuais | `requireApiKey` (todas) |
 
 "Parcial" = só rotas de escrita exigem API key. Leituras (GET) ficam abertas para facilitar dev local; em produção a API key é obrigatória se `APP_API_KEY` estiver setada.
@@ -208,7 +208,6 @@ APP_API_KEY                           # qualquer string forte; protege escrita
 WHATSAPP_API_KEY                      # Meta Cloud API token
 WHATSAPP_PHONE_NUMBER_ID              # Meta phone_number_id
 WHATSAPP_BUSINESS_ACCOUNT_ID          # Meta WABA id
-DATACRAZY_API_KEY                     # token da API pública DataCrazy
 ```
 
 **Webhooks e callbacks:**
@@ -216,25 +215,9 @@ DATACRAZY_API_KEY                     # token da API pública DataCrazy
 WEBHOOK_VERIFY_TOKEN                  # token do GET /api/webhooks
 ```
 
-**DataCrazy CRM (campos customizados):**
-```
-DATACRAZY_BASE_URL                    # default: https://api.g1.datacrazy.io
-DATACRAZY_CRM_BASE_URL                # default: deriva api.g1 → crm.g1
-DATACRAZY_ORIGEM_ATIVACAO_FIELD       # nome humano (informativo)
-DATACRAZY_ORIGEM_ATIVACAO_FIELD_ID    # UUID — origem_ativacao no lead
-DATACRAZY_DESFECHO_CAA_FIELD_ID       # UUID — Sim/Não do desfecho CAA
-DATACRAZY_CONSULTOR_RESPONSAVEL_FIELD_ID  # UUID — nome do consultor responsável (NOVO)
-```
-
 **Rate limiters:**
 ```
 WHATSAPP_MAX_SENDS_PER_SECOND         # default: 60 (limite Meta)
-DATACRAZY_CRM_RATE_PER_SECOND         # default: 10
-DATACRAZY_PAGE_DELAY_MS               # delay entre páginas de scan
-DATACRAZY_DIRECT_SEARCH_THRESHOLD     # default: 100 (lote ≤ N usa busca direta)
-DATACRAZY_DIRECT_SEARCH_CONCURRENCY   # default: 5 (paralelismo busca direta)
-DATACRAZY_LEADS_PAGE_SIZE             # default: 100
-DATACRAZY_MAX_PAGES                   # cap de segurança
 ```
 
 **Scheduler/Crons:**
@@ -310,7 +293,7 @@ tailwindcss, postcss, autoprefixer, concurrently,
 
 ## 5. Identidade — leitura via `public.app_users`
 
-Hoje o app **não tem autenticação**. Identidade do consultor é capturada **apenas via DataCrazy** (campo customizado do lead, vide AGENTS.md decisão 03/06/2026).
+Hoje o app **não tem autenticação**. Identidade do consultor vinha do campo customizado do DataCrazy (AGENTS.md, decisão 03/06/2026); desde 01/12/2026 o DataCrazy não é mais lido e o histórico segue no banco.
 
 Quando o merge acontecer e você quiser proteger as rotas com login real:
 
@@ -366,7 +349,7 @@ app.use('/api', dczAuth);            // após express.json, antes das rotas
 
 Já documentado em §3.4. A coluna nova (migration 026) é texto livre, populada por:
 1. Webhook do n8n em `POST /api/activation/responses` (campo `consultor_responsavel_nome` no body).
-2. `crmDesfechoSyncService` ao detectar desfecho CAA (lê `DATACRAZY_CONSULTOR_RESPONSAVEL_FIELD_ID`).
+2. (removido em 01/12/2026) a leitura do consultor no DataCrazy pelo `crmDesfechoSyncService`.
 
 Resolução para `app_users.id` é responsabilidade do consumer (painel, joins).
 
@@ -374,16 +357,11 @@ Resolução para `app_users.id` é responsabilidade do consumer (painel, joins).
 
 ## 6. Integrações externas
 
-### 6.1 DataCrazy CRM
+### 6.1 CRM — Novo CRM EduIT
 
-- **API pública:** `https://api.g1.datacrazy.io` (envio de templates WhatsApp, busca leads, GET additionalFields).
-- **CRM web:** `https://crm.g1.datacrazy.io` (PUT additionalFields — não exposto na API pública).
-- **Rate limit aplicado:** 10 req/s configurável.
-- **Campos customizados usados:**
-  - `origem_ativacao` (UUID em `DATACRAZY_ORIGEM_ATIVACAO_FIELD_ID`)
-  - desfecho CAA Sim/Não (UUID em `DATACRAZY_DESFECHO_CAA_FIELD_ID`)
-  - consultor responsável (UUID em `DATACRAZY_CONSULTOR_RESPONSAVEL_FIELD_ID`) — **opcional, novo**
-- **Auth:** `Authorization: Bearer <DATACRAZY_API_KEY>`
+- **API:** `https://integrations.bwipo.com` (token só nesse host; ver AGENTS.md, decisão 31/08/2026).
+- **Uso:** tag `ativacao-*` no contact/deal, espelho local (cache), criação/atualização de leads e etapas.
+- O DataCrazy foi removido em 01/12/2026 (ver AGENTS.md). As tabelas e colunas `datacrazy_*` ficam no banco só como histórico.
 
 ### 6.2 WhatsApp Cloud API (Meta)
 
@@ -396,8 +374,8 @@ Resolução para `app_users.id` é responsabilidade do consumer (painel, joins).
 
 Consumidor de eventos. Fluxos esperados:
 
-1. **Resposta WhatsApp:** webhook DataCrazy → n8n → `POST /api/activation/responses` (com `Authorization: Bearer <APP_API_KEY>`).
-2. **Limpa `origem_ativacao` após resposta:** n8n → `PUT crm.g1/api/crm/additional-fields/lead/{id}/{field_id}` com `{value: ""}`. **Crítico** — sem isso o campo permanece preenchido e gera falso-positivo em respostas subsequentes.
+1. **Resposta WhatsApp:** webhook → n8n → `POST /api/activation/responses` (com `Authorization: Bearer <APP_API_KEY>`).
+2. (DataCrazy, removido) a limpeza de `origem_ativacao` no CRM antigo não existe mais. A limpeza de tags `ativacao-*` do Novo CRM é feita pela app (`/api/maintenance/clean-stale-activation-tags`).
 
 ---
 
@@ -465,7 +443,7 @@ Fase 1 — **Deploy lado a lado**
 - [ ] Configurar route `/whatsapp` → `whatsapp-tool:3001`
 - [ ] Verificar acesso via browser ao `/whatsapp/`
 - [ ] Confirmar que as 14 rotas `/api/*` respondem
-- [ ] Validar que `DATACRAZY_*`, `WHATSAPP_*`, `APP_API_KEY` estão no env do container novo
+- [ ] Validar que `WHATSAPP_*`, `NOVO_CRM_*`, `APP_API_KEY` estão no env do container novo
 
 Fase 2 — **Identidade**
 - [ ] Adicionar `DCZ_AUTH_REQUIRED=false` (modo permissivo no início)
@@ -476,10 +454,8 @@ Fase 2 — **Identidade**
 - [ ] Trocar `DCZ_AUTH_REQUIRED=true` quando estável
 
 Fase 3 — **Consultor responsável (já pronto, falta config)**
-- [ ] Criar/identificar UUID do campo "consultor responsável" no DataCrazy CRM
-- [ ] Adicionar `DATACRAZY_CONSULTOR_RESPONSAVEL_FIELD_ID=<uuid>` no env
 - [ ] Atualizar fluxo do n8n pra passar `consultor_responsavel_nome` no `POST /api/activation/responses`
-- [ ] Validar: dispara → aluno responde → consultor assume → 2h depois sync popula `caa_protocols.consultor_responsavel_nome`
+- [ ] Validar: dispara → aluno responde → consultor assume → o backfill popula `consultor_responsavel_nome` a partir do payload
 - [ ] Painel `/whatsapp/reports` (aba CAA) mostra consultor agregado
 
 Fase 4 — **Cleanup pós-merge (opcional)**

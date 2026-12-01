@@ -36,7 +36,7 @@ O app roda dentro do **dcz-crm-sync** (Flask) via iframe e herda as permissões 
 | Frontend | React 18 + Vite + TypeScript + Tailwind (`src/`), build em `dist/` servido pelo mesmo processo |
 | Banco | Postgres 14+ (31 tabelas + `_migrations`) |
 | WhatsApp | Meta Cloud API (Graph v20.0) |
-| CRM | **Novo CRM EduIT** (`integrations.bwipo.com`). O DataCrazy **não é mais usado** |
+| CRM | **Novo CRM EduIT** (`integrations.bwipo.com`). O DataCrazy foi **removido do código em 01/12/2026** (histórico fica no banco) |
 | Automação externa | n8n (webhooks de resposta) |
 | Deploy | 1 container Docker multi-stage (Node 20 alpine), porta 3001 |
 
@@ -62,9 +62,8 @@ server/
     activationService.js       # disparo em lote (preflight + envio)
     novoCrmClient.js           # cliente HTTP do Novo CRM (rate limit, tags)
     novoCrmPersonCacheSyncService.js / novoCrmMatriculadosProvisionService.js
-    datacrazyClient.js         # LEGADO, não usar
   utils/
-    crmFonte.js                # escolhe a fonte de CRM por request (datacrazy | novo_crm)
+    crmFonte.js                # fonte de CRM: sempre novo_crm (crm_fonte recebido é ignorado)
     novoCrmStageRules.js       # resolve IDs de etapa/campo (env → JSON PROD → fallback DEV)
     rateLimiter.js
   db/migrations/               # SQL numerado (001…)
@@ -91,7 +90,7 @@ INTEGRATION.md                 # plano de merge com dcz-crm-sync
 ### Nesta sessão (2026-10-30)
 1. **O `.env` é baseado no `.env.example` atual do repo** (365 linhas), e não no do handoff (113 linhas).
    O repo evoluiu além do `HANDOFF.md`: a integração Novo CRM não aparece no handoff.
-2. **DataCrazy desativado.** As credenciais foram comentadas e os crons que ligam sozinhos por padrão foram desligados.
+2. **DataCrazy desativado e, em 01/12/2026, removido do código.** Cliente, syncs, crons e toggle saíram; tabelas e colunas `datacrazy_*` ficam no banco como histórico.
 3. **Novo CRM ativado** e apontado para PROD (`integrations.bwipo.com`). Os IDs de etapa/campo **não** vão para o `.env`:
    o código detecta o host PROD e lê `data/novo-crm-prod-ids.json` automaticamente.
 4. **Escrita em PROD fica desligada por padrão** (`NOVO_CRM_PROVISION_ALLOW_PROD=0`, crons de escrita em 0).
@@ -103,10 +102,8 @@ INTEGRATION.md                 # plano de merge com dcz-crm-sync
 
 ### Seleção da fonte de CRM — `server/utils/crmFonte.js`
 ```js
-export function normalizeCrmFonte(raw) {
-  const v = String(raw || '').trim().toLowerCase().replace(/[-\s]+/g, '_');
-  if (v === 'novo_crm' || v === 'novo' || v === 'new_crm') return 'novo_crm';
-  return 'datacrazy';                       // ⚠️ default ainda é datacrazy
+export function normalizeCrmFonte(_raw) {
+  return 'novo_crm';                        // DataCrazy removido em 01/12/2026
 }
 
 export function isNovoCrmApiConfigured() {
@@ -141,21 +138,8 @@ function apiBase() {
 // Rate global: NOVO_CRM_API_RATE_PER_SECOND (default 2, teto 6)
 ```
 
-### Guard de DataCrazy no disparo — `server/services/activationService.js`
-```js
-// O caminho DataCrazy responde 503 sem a chave. O caminho novo_crm não depende dela.
-if (!process.env.DATACRAZY_API_KEY) {
-  const err = new Error('DATACRAZY_API_KEY não configurada no .env'); err.status = 503; throw err;
-}
-```
-
 ### Bloco relevante do `.env` (sem segredos)
 ```dotenv
-# DataCrazy desativado
-# DATACRAZY_API_KEY=
-DATACRAZY_CACHE_ENABLED=0
-DATACRAZY_DISPATCH_NOTE_ENABLED=false
-
 # CRM ativo: Novo CRM EduIT
 NOVO_CRM_ENABLED=1
 NOVO_CRM_API_BASE_URL=https://integrations.bwipo.com
@@ -182,7 +166,7 @@ NOVO_CRM_FLAGS_SYNC_ENABLED=0           # manter 0 em PROD (botão manual)
 - [x] Lido o `project-cloud-handoff.zip` (`HANDOFF.md`, `TIMELINE.md`, `README.md`, `.env`, `.env.example`).
 - [x] Clonado o repositório (último commit `cac1985`, "Criacao de leads ignora RGM que ja esta em outro negocio").
 - [x] `.env` montado a partir do `.env.example` do repo, com os valores reais do zip; confirmado que o Node carrega todas as variáveis.
-- [x] DataCrazy desativado no `.env`; Novo CRM ativado com receita de cache PROD e escrita bloqueada.
+- [x] DataCrazy desativado no `.env` (e removido do código em 01/12/2026); Novo CRM ativado com receita de cache PROD e escrita bloqueada.
 - [x] Confirmado que os IDs PROD resolvem via JSON (ex.: Acolhimento → `cmrwmcq0m0nuzpa01htp153zg`).
 - [x] Confirmado que o `.env` está no `.gitignore`.
 
@@ -190,8 +174,7 @@ NOVO_CRM_FLAGS_SYNC_ENABLED=0           # manter 0 em PROD (botão manual)
 
 **Bloqueante**
 - [ ] Preencher `NOVO_CRM_API_TOKEN` (`eduit_...` PROD) e `NOVO_CRM_DATABASE_URL`.
-- [ ] Trocar o default `crm_fonte: 'datacrazy'` para `novo_crm` no frontend: `src/services/painelApi.ts:263`.
-      Revisar também `normalizeCrmFonte` (default `datacrazy`) e as chamadas em `activationApi.ts` / `meuPainelApi.ts`.
+- [x] Default `crm_fonte` agora é `novo_crm` no servidor e no front (01/12/2026).
 - [ ] `npm install` + `npm run migrate` + subir o app no ambiente cloud. Nada disso foi testado: o sandbox desta sessão não alcança o banco nem as APIs.
 
 **Decisão de cutover**
@@ -215,5 +198,5 @@ NOVO_CRM_FLAGS_SYNC_ENABLED=0           # manter 0 em PROD (botão manual)
 - Leia `AGENTS.md` antes de mudar qualquer regra de negócio. Ele explica o **porquê** das decisões.
 - Nunca comite `.env` e nunca coloque tokens em código, docs ou logs.
 - Não ative escrita em PROD (`ALLOW_PROD`, `*_SYNC_ENABLED`, `PROVISION_ENABLED`) sem confirmação explícita.
-- Código novo de CRM vai para o Novo CRM. `datacrazyClient.js` e afins são legado.
+- Código novo de CRM vai para o Novo CRM. O cliente do DataCrazy não existe mais; não recriar.
 - Dados de teste: RGM `47277581`.
